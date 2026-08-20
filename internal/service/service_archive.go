@@ -123,17 +123,11 @@ func (s *Service) ClearCorrupt(digest string) bool {
 // Sync checkpoints -----------------------------------------------------------
 
 func (s *Service) AdvanceSyncpoint(target string, offset, generation uint64) error {
-	// The journal event records the pre-sync generation so replay and audit
-	// agree on the generation that existed before this advance.
-	previous := uint64(0)
-	if current, ok := s.syncpoints.Point(target); ok {
-		previous = current.Generation
-	}
 	if err := s.syncpoints.Advance(target, offset, generation, s.clock.Now()); err != nil {
 		return err
 	}
 	if _, err := s.journal.Append(journal.Entry{
-		Generation: previous,
+		Generation: generation,
 		Kind:       "syncpoint",
 		SnapshotID: target,
 		Operation:  "advance-syncpoint",

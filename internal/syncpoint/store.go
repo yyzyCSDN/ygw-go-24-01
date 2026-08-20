@@ -86,30 +86,6 @@ func (s *Store) Point(target string) (Point, bool) {
 	return point, exists
 }
 
-// GenerationFor returns the recorded generation for the target, defaulting
-// to zero when the target has never been checkpointed.
-func (s *Store) GenerationFor(target string) uint64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	current, exists := s.points[target]
-	if !exists {
-		return 0
-	}
-	return current.Generation
-}
-
-// GenerationHistory returns the recorded generation for every checkpointed
-// target in the store.
-func (s *Store) GenerationHistory() map[string]uint64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	result := make(map[string]uint64, len(s.points))
-	for target, point := range s.points {
-		result[target] = point.Generation
-	}
-	return result
-}
-
 func (s *Store) Snapshot() []Point {
 	s.mu.Lock()
 	defer s.mu.Unlock()
