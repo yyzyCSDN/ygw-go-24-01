@@ -56,16 +56,17 @@ func (l *Ledger) Append(snapshotID, digest string, now time.Time) Entry {
 func (l *Ledger) Entries(snapshotID string) []Entry {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	// Filter in place on the shared backing array so the result is a live
-	// view of the ledger; consumers that retain it observe later writes.
-	count := 0
+	// Build an independent copy of this snapshot's entries. The returned
+	// slice must not alias the ledger's backing array: a history read is a
+	// snapshot of the ledger state at call time, so later appends (or
+	// subsequent reads for other snapshots) must never mutate a result the
+	// caller already holds, nor corrupt the ledger for future reads.
+	result := make([]Entry, 0, len(l.entries))
 	for _, entry := range l.entries {
 		if entry.SnapshotID == snapshotID {
-			l.entries[count] = entry
-			count++
+			result = append(result, entry)
 		}
 	}
-	result := l.entries[:count]
 	sort.Slice(result, func(i, j int) bool { return result[i].Sequence < result[j].Sequence })
 	return result
 }

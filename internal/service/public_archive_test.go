@@ -37,6 +37,49 @@ func TestAttestationChainPublic(t *testing.T) {
 	}
 }
 
+// TestAttestationHistoryStableAfterAppend guards against the ledger returning
+// a slice that aliases its backing array. Reading one snapshot's history,
+// then appending to another snapshot, must not mutate either the previously
+// returned list or a fresh re-read of the first snapshot's history.
+func TestAttestationHistoryStableAfterAppend(t *testing.T) {
+	now := time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)
+	svc := service.New(4, fixedClock{now: now})
+
+	// A record for snap-b precedes snap-a's records. With the old in-place
+	// filter, reading snap-a's history overwrote snap-b's record in the
+	// shared backing array and left a phantom duplicate, corrupting the
+	// ledger for later reads.
+	svc.AppendAttestation("snap-b", "b1")
+	svc.AppendAttestation("snap-a", "a1")
+	svc.AppendAttestation("snap-a", "a2")
+
+	// Snapshot the historical list of snap-a and hold it.
+	historyA := svc.Attestations("snap-a")
+	if len(historyA) != 2 || historyA[0].Digest != "a1" || historyA[1].Digest != "a2" {
+		t.Fatalf("historyA = %+v", historyA)
+	}
+
+	// Append a record to another snapshot afterwards.
+	svc.AppendAttestation("snap-b", "b2")
+
+	// The list we already hold must be unaffected by later appends.
+	if len(historyA) != 2 || historyA[0].Digest != "a1" || historyA[1].Digest != "a2" {
+		t.Fatalf("historyA changed after append: %+v", historyA)
+	}
+
+	// A fresh re-read of snap-a must return the same two entries — the
+	// earlier read must not have left a phantom duplicate or dropped one.
+	if again := svc.Attestations("snap-a"); len(again) != 2 || again[0].Digest != "a1" || again[1].Digest != "a2" {
+		t.Fatalf("snap-a history corrupted on re-read: %+v", again)
+	}
+
+	// snap-b's history must be intact: the earlier read of snap-a must not
+	// have overwritten b1.
+	if b := svc.Attestations("snap-b"); len(b) != 2 || b[0].Digest != "b1" || b[1].Digest != "b2" {
+		t.Fatalf("snap-b history lost entries: %+v", b)
+	}
+}
+
 func TestArchiveTierPublic(t *testing.T) {
 	now := time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)
 	svc := service.New(4, fixedClock{now: now})

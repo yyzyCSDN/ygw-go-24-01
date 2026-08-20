@@ -66,8 +66,9 @@ func (s *Service) RestoreAttestations(entries []attest.Entry) error {
 	return s.attestation.Restore(entries)
 }
 
-// AttestationDigests returns the digests of the retained attestation list
-// without copying the underlying ledger slice.
+// AttestationDigests returns the digests of the snapshot's attestation
+// history. The underlying list is an independent copy, so the returned
+// digests stay stable regardless of later appends to the ledger.
 func (s *Service) AttestationDigests(snapshotID string) []string {
 	entries := s.attestation.Entries(snapshotID)
 	digests := make([]string, 0, len(entries))
