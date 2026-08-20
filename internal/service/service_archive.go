@@ -66,27 +66,6 @@ func (s *Service) RestoreAttestations(entries []attest.Entry) error {
 	return s.attestation.Restore(entries)
 }
 
-// AttestationDigests returns the digests of the retained attestation list
-// without copying the underlying ledger slice.
-func (s *Service) AttestationDigests(snapshotID string) []string {
-	entries := s.attestation.Entries(snapshotID)
-	digests := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		digests = append(digests, entry.Digest)
-	}
-	return digests
-}
-
-// AttestationDigestTail returns the last digest in the retained list, or
-// false when the snapshot has no attestations yet.
-func (s *Service) AttestationDigestTail(snapshotID string) (string, bool) {
-	entries := s.attestation.Entries(snapshotID)
-	if len(entries) == 0 {
-		return "", false
-	}
-	return entries[len(entries)-1].Digest, true
-}
-
 // Archive tiers --------------------------------------------------------------
 
 func (s *Service) PromoteChunk(digest string, snapshot model.Snapshot) error {

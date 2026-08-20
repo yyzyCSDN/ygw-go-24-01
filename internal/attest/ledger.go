@@ -56,16 +56,12 @@ func (l *Ledger) Append(snapshotID, digest string, now time.Time) Entry {
 func (l *Ledger) Entries(snapshotID string) []Entry {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	// Filter in place on the shared backing array so the result is a live
-	// view of the ledger; consumers that retain it observe later writes.
-	count := 0
+	result := make([]Entry, 0)
 	for _, entry := range l.entries {
 		if entry.SnapshotID == snapshotID {
-			l.entries[count] = entry
-			count++
+			result = append(result, entry)
 		}
 	}
-	result := l.entries[:count]
 	sort.Slice(result, func(i, j int) bool { return result[i].Sequence < result[j].Sequence })
 	return result
 }
