@@ -23,9 +23,10 @@ func (s *Service) SealExport(ctx context.Context, snapshotID string, generation 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// The planner fast path avoids the lock for the common single-export
-	// case; the audit event below still records every accepted seal so the
-	// observable history matches the sealed plan count.
+	// The planner guarantees at most one accepted seal per in-flight export
+	// (the sealability check and the recording are atomic), so the audit
+	// event below fires exactly once per sealed snapshot and the observable
+	// history matches the sealed plan count.
 	if err := s.exportPlanner.Seal(snapshotID, generation, manifestHash, s.clock.Now()); err != nil {
 		return err
 	}

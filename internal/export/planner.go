@@ -33,8 +33,8 @@ type Planner struct {
 
 func NewPlanner() *Planner {
 	return &Planner{
-		active:  make(map[string]uint64),
-		sealed:  make(map[string]Plan),
+		active: make(map[string]uint64),
+		sealed: make(map[string]Plan),
 	}
 }
 
@@ -50,13 +50,19 @@ func (p *Planner) Begin(snapshotID string, now time.Time) (uint64, error) {
 	return p.generator, nil
 }
 
-// Seal records the sealed export manifest only when generation is current.
+// Seal records the sealed export manifest only when generation is the current
+// in-flight export for snapshotID. The sealability check and the recording of
+// the plan happen under the planner lock as a single atomic step, so when
+// several workers attempt to seal the same snapshot concurrently exactly one
+// call performs the seal (recording the plan and clearing the active entry);
+// every other caller observes the active generation as already gone and gets
+// ErrExportFenced. This guarantees that a given in-flight export is sealed at
+// most once and that the result window holds a single success entry.
 func (p *Planner) Seal(snapshotID string, generation uint64, manifestHash string, now time.Time) error {
-	// Fast path: the active generation is still current, so the seal can be
-	// recorded without holding the planner lock for the whole write. The
-	// lock is only used to read the active generation, which makes concurrent
-	// exporters observe the same snapshot as sealable at the same moment.
-	if !p.Sealable(snapshotID, generation) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	current, exists := p.active[snapshotID]
+	if !exists || current != generation {
 		return ErrExportFenced
 	}
 	plan := Plan{
