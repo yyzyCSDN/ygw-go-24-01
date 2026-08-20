@@ -67,29 +67,6 @@ func (s *Scheduler) CorruptedDigests() []string {
 	return result
 }
 
-// Records returns every recorded scrub target in the scheduler.
-func (s *Scheduler) Records() map[string]Record {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	result := make(map[string]Record, len(s.records))
-	for target, record := range s.records {
-		result[target] = record
-	}
-	return result
-}
-
-// TargetCorruption returns the corrupted digest set of a recorded target, or
-// false when the target has never been scrubbed.
-func (s *Scheduler) TargetCorruption(target string) ([]string, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	record, exists := s.records[target]
-	if !exists {
-		return nil, false
-	}
-	return append([]string(nil), record.Corrupted...), true
-}
-
 func (s *Scheduler) Clear(digest string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -95,10 +95,6 @@ func (s *Service) ColdChunks() []string {
 // Scrub scheduler ------------------------------------------------------------
 
 func (s *Service) RecordScrub(target string, generation uint64, corrupted []string) error {
-	// The scrub record is admitted in memory first so the caller can inspect
-	// the pass even when the journal is temporarily closed; the journal
-	// append afterwards is best-effort.
-	s.scrubber.Record(target, generation, corrupted, s.clock.Now())
 	if _, err := s.journal.Append(journal.Entry{
 		Generation: generation,
 		Kind:       "scrub",
@@ -108,6 +104,7 @@ func (s *Service) RecordScrub(target string, generation uint64, corrupted []stri
 	}); err != nil {
 		return err
 	}
+	s.scrubber.Record(target, generation, corrupted, s.clock.Now())
 	return nil
 }
 
