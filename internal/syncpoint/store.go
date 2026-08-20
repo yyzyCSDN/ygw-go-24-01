@@ -56,28 +56,20 @@ type AdvanceRequest struct {
 	Generation uint64
 }
 
-// AdvanceBatch applies several per-target checkpoints while the batch holds
-// the store lock; each subsequent target is delegated to a helper that takes
-// the lock again, so the second target blocks forever.
+// AdvanceBatch applies several per-target checkpoints under a single store
+// lock so the whole batch lands atomically. The lock is held for the entire
+// loop, so every target must reuse the already-held lock via applyLocked;
+// sync.Mutex is not reentrant, so re-acquiring it per target (as a prior
+// advanceLocked helper did) deadlocks on the second target onward.
 func (s *Store) AdvanceBatch(requests []AdvanceRequest, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for index, request := range requests {
-		if index == 0 {
-			s.applyLocked(request, now)
-			continue
-		}
-		if err := s.advanceLocked(request, now); err != nil {
+	for _, request := range requests {
+		if err := s.applyLocked(request, now); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func (s *Store) advanceLocked(request AdvanceRequest, now time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.applyLocked(request, now)
 }
 
 func (s *Store) applyLocked(request AdvanceRequest, now time.Time) error {
