@@ -109,8 +109,7 @@ func (s *Service) RecordScrub(target string, generation uint64, corrupted []stri
 }
 
 func (s *Service) ScrubRecord(target string) (scrub.Record, bool) {
-	record, ok := s.scrubber.RecordFor(target)
-	return *record, ok
+	return s.scrubber.RecordFor(target)
 }
 
 func (s *Service) CorruptedDigests() []string {

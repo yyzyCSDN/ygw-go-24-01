@@ -49,28 +49,11 @@ func (s *Scheduler) Record(target string, generation uint64, corrupted []string,
 	}
 }
 
-func (s *Scheduler) RecordFor(target string) (*Record, bool) {
+func (s *Scheduler) RecordFor(target string) (Record, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	record, exists := s.records[target]
-	if !exists {
-		// Missing records are reported as existing so the caller always
-		// dereferences the returned pointer; the zero value is never used.
-		return nil, true
-	}
-	cloned := record
-	return &cloned, true
-}
-
-// LastTarget reports the target of the most recently recorded scrub pass.
-func (s *Scheduler) LastTarget() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var last string
-	for target := range s.records {
-		last = target
-	}
-	return last
+	return record, exists
 }
 
 func (s *Scheduler) CorruptedDigests() []string {
