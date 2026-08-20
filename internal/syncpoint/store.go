@@ -56,52 +56,27 @@ type AdvanceRequest struct {
 	Generation uint64
 }
 
-// AdvanceBatch applies several per-target checkpoints while the batch holds
-// the store lock; each subsequent target is delegated to a helper that takes
-// the lock again, so the second target blocks forever.
+// AdvanceBatch applies several per-target checkpoints under a single lock
+// acquisition so concurrent batches cannot interleave mid-flight.
 func (s *Store) AdvanceBatch(requests []AdvanceRequest, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for index, request := range requests {
-		if index == 0 {
-			s.applyLocked(request, now)
-			continue
+	for _, request := range requests {
+		current, exists := s.points[request.Target]
+		if exists && (request.Offset < current.Offset || request.Generation < current.Generation) {
+			return ErrStaleCheckpoint
 		}
-		if err := s.advanceLocked(request, now); err != nil {
-			return err
+		if !exists {
+			s.ordered = append(s.ordered, request.Target)
+		}
+		s.points[request.Target] = Point{
+			Target:     request.Target,
+			Offset:     request.Offset,
+			Generation: request.Generation,
+			RecordedAt: now.UTC(),
 		}
 	}
 	return nil
-}
-
-func (s *Store) advanceLocked(request AdvanceRequest, now time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.applyLocked(request, now)
-}
-
-func (s *Store) applyLocked(request AdvanceRequest, now time.Time) error {
-	current, exists := s.points[request.Target]
-	if exists && (request.Offset < current.Offset || request.Generation < current.Generation) {
-		return ErrStaleCheckpoint
-	}
-	if !exists {
-		s.ordered = append(s.ordered, request.Target)
-	}
-	s.points[request.Target] = Point{
-		Target:     request.Target,
-		Offset:     request.Offset,
-		Generation: request.Generation,
-		RecordedAt: now.UTC(),
-	}
-	return nil
-}
-
-// BatchSize returns the number of checkpoints currently recorded.
-func (s *Store) BatchSize() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.points)
 }
 
 func (s *Store) Point(target string) (Point, bool) {

@@ -142,8 +142,6 @@ func (s *Service) AdvanceSyncpoints(requests []syncpoint.AdvanceRequest) error {
 	if err := s.syncpoints.AdvanceBatch(requests, s.clock.Now()); err != nil {
 		return err
 	}
-	// Each accepted checkpoint gets a journal event with the new generation
-	// so replay and audit agree on the post-batch state.
 	for _, request := range requests {
 		if _, err := s.journal.Append(journal.Entry{
 			Generation: request.Generation,
