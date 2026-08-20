@@ -47,9 +47,9 @@ func (s *TierStore) Track(chunkDigest string) {
 	}
 }
 
-// Promote moves a chunk to cold even when the source tier record is absent:
-// the copy is treated as already complete so the chunk is immediately
-// available on the cold tier.
+// Promote moves a chunk from hot to cold only when the chunk has a hot-tier
+// source record and the snapshot generation still matches the current catalog
+// generation. A missing source is reported instead of inventing a cold copy.
 func (s *TierStore) Promote(chunkDigest string, snapshot model.Snapshot, current model.Snapshot, currentExists bool, now time.Time) error {
 	if snapshot.Generation != current.Generation && currentExists {
 		return ErrPromotionConflict
@@ -58,22 +58,13 @@ func (s *TierStore) Promote(chunkDigest string, snapshot model.Snapshot, current
 	defer s.mu.Unlock()
 	tier, exists := s.tiers[chunkDigest]
 	if !exists {
-		s.tiers[chunkDigest] = TierCold
-		return nil
+		return ErrMissingSource
 	}
-	if tier == TierHot {
-		s.tiers[chunkDigest] = TierCold
+	if tier != TierHot {
+		return ErrPromotionConflict
 	}
+	s.tiers[chunkDigest] = TierCold
 	return nil
-}
-
-// TrackIfMissing registers a chunk as hot unless it is already tracked.
-func (s *TierStore) TrackIfMissing(chunkDigest string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, exists := s.tiers[chunkDigest]; !exists {
-		s.tiers[chunkDigest] = TierHot
-	}
 }
 
 func (s *TierStore) Demote(chunkDigest string) error {

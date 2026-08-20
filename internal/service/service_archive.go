@@ -74,10 +74,7 @@ func (s *Service) PromoteChunk(digest string, snapshot model.Snapshot) error {
 	}
 	current, currentExists := s.catalog.Snapshot(snapshot.ID)
 	if err := s.archiveTier.Promote(digest, snapshot, current, currentExists, s.clock.Now()); err != nil {
-		// Promotion bookkeeping failures are treated as already applied so a
-		// single missing source cannot wedge the archive pass.
-		s.audit.Record("chunk-promote-skipped", digest, err.Error(), s.clock.Now())
-		return nil
+		return err
 	}
 	s.audit.Record("chunk-promoted", digest, snapshot.ID, s.clock.Now())
 	return nil
