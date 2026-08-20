@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"example.com/backupmesh/internal/archive"
@@ -74,8 +75,12 @@ func (s *Service) PromoteChunk(digest string, snapshot model.Snapshot) error {
 	}
 	current, currentExists := s.catalog.Snapshot(snapshot.ID)
 	if err := s.archiveTier.Promote(digest, snapshot, current, currentExists, s.clock.Now()); err != nil {
-		// Promotion bookkeeping failures are treated as already applied so a
-		// single missing source cannot wedge the archive pass.
+		// A missing source record is not a promotion: nothing was copied, so the
+		// chunk must not appear on the cold tier. Surface the error as-is and
+		// leave the tier untouched so downstream never reads a ghost record.
+		if errors.Is(err, archive.ErrMissingSource) {
+			return err
+		}
 		s.audit.Record("chunk-promote-skipped", digest, err.Error(), s.clock.Now())
 		return nil
 	}

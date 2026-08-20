@@ -47,9 +47,11 @@ func (s *TierStore) Track(chunkDigest string) {
 	}
 }
 
-// Promote moves a chunk to cold even when the source tier record is absent:
-// the copy is treated as already complete so the chunk is immediately
-// available on the cold tier.
+// Promote moves a chunk from the hot tier to the cold tier. Promotion is an
+// all-or-nothing action: the source tier record must already exist before the
+// tier is changed. A missing source record is surfaced as ErrMissingSource and
+// leaves the tier untouched, so callers never observe a cold tier without a
+// real backing file.
 func (s *TierStore) Promote(chunkDigest string, snapshot model.Snapshot, current model.Snapshot, currentExists bool, now time.Time) error {
 	if snapshot.Generation != current.Generation && currentExists {
 		return ErrPromotionConflict
@@ -58,8 +60,7 @@ func (s *TierStore) Promote(chunkDigest string, snapshot model.Snapshot, current
 	defer s.mu.Unlock()
 	tier, exists := s.tiers[chunkDigest]
 	if !exists {
-		s.tiers[chunkDigest] = TierCold
-		return nil
+		return ErrMissingSource
 	}
 	if tier == TierHot {
 		s.tiers[chunkDigest] = TierCold
