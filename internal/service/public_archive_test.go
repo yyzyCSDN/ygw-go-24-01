@@ -78,6 +78,35 @@ func TestScrubRecordPublic(t *testing.T) {
 	}
 }
 
+func TestScrubRecordJournalClosedLeavesNoGhost(t *testing.T) {
+	now := time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)
+	svc := service.New(4, fixedClock{now: now})
+	svc.CloseJournal()
+	if err := svc.RecordScrub("target-a", 1, []string{"c1"}); err == nil {
+		t.Fatal("expected error when journal is closed")
+	}
+	// No ghost record should remain: neither the scrub record nor its
+	// corrupted digests were ever persisted, so memory must not advertise them.
+	if _, ok := svc.ScrubRecord("target-a"); ok {
+		t.Fatal("ghost scrub record remained in memory after journal failure")
+	}
+	if digests := svc.CorruptedDigests(); len(digests) != 0 {
+		t.Fatalf("ghost corrupted digests remained in memory: %v", digests)
+	}
+	// The rejected append must not have entered the journal either.
+	if entries := svc.JournalEntries(); len(entries) != 0 {
+		t.Fatalf("journal has entries after rejected append: %v", entries)
+	}
+	// After reopening the journal the pass can be recorded normally.
+	svc.OpenJournal()
+	if err := svc.RecordScrub("target-a", 1, []string{"c1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := svc.ScrubRecord("target-a"); !ok {
+		t.Fatal("scrub record missing after successful journal append")
+	}
+}
+
 func TestSyncpointPublic(t *testing.T) {
 	now := time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)
 	svc := service.New(4, fixedClock{now: now})
