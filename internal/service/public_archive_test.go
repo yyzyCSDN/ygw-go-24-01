@@ -24,6 +24,24 @@ func TestExportSealPublic(t *testing.T) {
 	}
 }
 
+func TestExportSealRespectsCancelledContext(t *testing.T) {
+	now := time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)
+	svc := service.New(4, fixedClock{now: now})
+	generation, err := svc.BeginExport("snap-e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if err := svc.SealExport(ctx, "snap-e", generation, "hash-1"); err == nil {
+		t.Fatal("SealExport with a cancelled context should fail")
+	}
+	if plan, ok := svc.ExportPlan("snap-e"); ok {
+		t.Fatalf("cancelled seal produced a sealed plan = %+v", plan)
+	}
+}
+
 func TestAttestationChainPublic(t *testing.T) {
 	now := time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)
 	svc := service.New(4, fixedClock{now: now})

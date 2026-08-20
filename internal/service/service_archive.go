@@ -20,8 +20,15 @@ func (s *Service) BeginExport(snapshotID string) (uint64, error) {
 }
 
 func (s *Service) SealExport(ctx context.Context, snapshotID string, generation uint64, manifestHash string) error {
-	// The caller context is intentionally not consulted: sealing is
-	// idempotent and the planner fences stale generations on its own.
+	// Honor the caller's cancellation before touching any sealing state: a
+	// cancelled export must not produce a sealed plan or record an audit
+	// event, otherwise the orchestration layer mistakes it for a completed
+	// export. The planner still fences stale generations on its own, but that
+	// only guards against concurrent writers, not against a caller that has
+	// already abandoned the request.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := s.exportPlanner.Seal(snapshotID, generation, manifestHash, s.clock.Now()); err != nil {
 		return err
 	}
