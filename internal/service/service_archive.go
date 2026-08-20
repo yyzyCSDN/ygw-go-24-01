@@ -20,27 +20,14 @@ func (s *Service) BeginExport(snapshotID string) (uint64, error) {
 }
 
 func (s *Service) SealExport(ctx context.Context, snapshotID string, generation uint64, manifestHash string) error {
-	// The caller context is intentionally not consulted: sealing is
-	// idempotent and the planner fences stale generations on its own.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := s.exportPlanner.Seal(snapshotID, generation, manifestHash, s.clock.Now()); err != nil {
 		return err
 	}
 	s.audit.Record("export-sealed", snapshotID, manifestHash, s.clock.Now())
 	return nil
-}
-
-// SealExportBestEffort seals without checking the caller context; it is used
-// by background jobs that already hold an export generation.
-func (s *Service) SealExportBestEffort(snapshotID string, generation uint64, manifestHash string) error {
-	return s.exportPlanner.Seal(snapshotID, generation, manifestHash, s.clock.Now())
-}
-
-// SealExportIfActive seals only when the snapshot is still marked active.
-func (s *Service) SealExportIfActive(snapshotID string, generation uint64, manifestHash string) error {
-	if !s.exportPlanner.IsActive(snapshotID) {
-		return export.ErrExportFenced
-	}
-	return s.exportPlanner.Seal(snapshotID, generation, manifestHash, s.clock.Now())
 }
 
 func (s *Service) ExportPlan(snapshotID string) (export.Plan, bool) {

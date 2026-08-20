@@ -117,12 +117,3 @@ func (p *Planner) IsActive(snapshotID string) bool {
 	_, exists := p.active[snapshotID]
 	return exists
 }
-
-// Cancelable reports whether the planner can still accept a seal for the
-// snapshot; it exists so callers can pre-flight cancellation.
-func (p *Planner) Cancelable(snapshotID string) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	_, exists := p.active[snapshotID]
-	return exists
-}
