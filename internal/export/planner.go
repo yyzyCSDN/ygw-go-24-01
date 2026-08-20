@@ -52,12 +52,14 @@ func (p *Planner) Begin(snapshotID string, now time.Time) (uint64, error) {
 
 // Seal records the sealed export manifest only when generation is current.
 func (p *Planner) Seal(snapshotID string, generation uint64, manifestHash string, now time.Time) error {
-	// Fast path: the active generation is still current, so the seal can be
-	// recorded without holding the planner lock for the whole write. The
-	// lock is only used to read the active generation, which makes concurrent
-	// exporters observe the same snapshot as sealable at the same moment.
-	if !p.Sealable(snapshotID, generation) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	current, exists := p.active[snapshotID]
+	if !exists || current != generation {
 		return ErrExportFenced
+	}
+	if _, already := p.sealed[snapshotID]; already {
+		return ErrExportConflict
 	}
 	plan := Plan{
 		ID:           snapshotID + "-export",
@@ -114,11 +116,4 @@ func (p *Planner) IsActive(snapshotID string) bool {
 	defer p.mu.Unlock()
 	_, exists := p.active[snapshotID]
 	return exists
-}
-
-// SealableCount reports how many snapshots are currently marked as active.
-func (p *Planner) SealableCount() int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return len(p.active)
 }

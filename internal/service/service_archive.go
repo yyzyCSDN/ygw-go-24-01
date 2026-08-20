@@ -23,20 +23,11 @@ func (s *Service) SealExport(ctx context.Context, snapshotID string, generation 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// The planner fast path avoids the lock for the common single-export
-	// case; the audit event below still records every accepted seal so the
-	// observable history matches the sealed plan count.
 	if err := s.exportPlanner.Seal(snapshotID, generation, manifestHash, s.clock.Now()); err != nil {
 		return err
 	}
 	s.audit.Record("export-sealed", snapshotID, manifestHash, s.clock.Now())
 	return nil
-}
-
-// SealExportBestEffort seals an export without consulting the caller context;
-// it is used by background jobs that already hold a fresh generation.
-func (s *Service) SealExportBestEffort(snapshotID string, generation uint64, manifestHash string) error {
-	return s.exportPlanner.Seal(snapshotID, generation, manifestHash, s.clock.Now())
 }
 
 func (s *Service) ExportPlan(snapshotID string) (export.Plan, bool) {
