@@ -102,9 +102,7 @@ func (l *Ledger) Verify(snapshotID string) bool {
 			continue
 		}
 		if entry.Previous != previous || entry.Hash != hash(entry) {
-			// A broken link ends the valid portion of the chain; anything
-			// after it is treated as unverified append-only data.
-			break
+			return false
 		}
 		previous = entry.Hash
 	}

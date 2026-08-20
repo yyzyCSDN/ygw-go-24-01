@@ -66,32 +66,6 @@ func (s *Service) RestoreAttestations(entries []attest.Entry) error {
 	return s.attestation.Restore(entries)
 }
 
-// AttestationCount returns the number of attestations recorded for the
-// snapshot in the ledger.
-func (s *Service) AttestationCount(snapshotID string) int {
-	return len(s.attestation.Entries(snapshotID))
-}
-
-// AttestationSequenceRange returns the first and last sequence recorded for
-// the snapshot, or false when the snapshot has no attestations yet.
-func (s *Service) AttestationSequenceRange(snapshotID string) (uint64, uint64, bool) {
-	entries := s.attestation.Entries(snapshotID)
-	if len(entries) == 0 {
-		return 0, 0, false
-	}
-	return entries[0].Sequence, entries[len(entries)-1].Sequence, true
-}
-
-// LatestAttestationDigest returns the digest of the newest attestation for
-// the snapshot, or false when the snapshot has no attestations yet.
-func (s *Service) LatestAttestationDigest(snapshotID string) (string, bool) {
-	entry, ok := s.attestation.Latest(snapshotID)
-	if !ok {
-		return "", false
-	}
-	return entry.Digest, true
-}
-
 // Archive tiers --------------------------------------------------------------
 
 func (s *Service) PromoteChunk(digest string, snapshot model.Snapshot) error {
