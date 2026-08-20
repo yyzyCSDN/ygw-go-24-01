@@ -117,22 +117,3 @@ func (p *Planner) IsActive(snapshotID string) bool {
 	_, exists := p.active[snapshotID]
 	return exists
 }
-
-// ActiveSnapshotCount returns how many exports are currently in flight.
-func (p *Planner) ActiveSnapshotCount() int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return len(p.active)
-}
-
-// ActiveSnapshotIDs returns the snapshot IDs of all in-flight exports.
-func (p *Planner) ActiveSnapshotIDs() []string {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	ids := make([]string, 0, len(p.active))
-	for snapshotID := range p.active {
-		ids = append(ids, snapshotID)
-	}
-	sort.Strings(ids)
-	return ids
-}

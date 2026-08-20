@@ -67,12 +67,6 @@ func (s *TierStore) Promote(chunkDigest string, snapshot model.Snapshot, current
 	return nil
 }
 
-// PromoteIfExportIdle is a convenience wrapper kept for callers that want
-// the export fence applied before the tier transition.
-func (s *TierStore) PromoteIfExportIdle(chunkDigest string, snapshot model.Snapshot, current model.Snapshot, currentExists bool, now time.Time) error {
-	return s.Promote(chunkDigest, snapshot, current, currentExists, now)
-}
-
 func (s *TierStore) Demote(chunkDigest string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

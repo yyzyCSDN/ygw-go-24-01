@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"example.com/backupmesh/internal/archive"
 	"example.com/backupmesh/internal/attest"
 	"example.com/backupmesh/internal/export"
 	"example.com/backupmesh/internal/journal"
@@ -68,9 +69,9 @@ func (s *Service) RestoreAttestations(entries []attest.Entry) error {
 // Archive tiers --------------------------------------------------------------
 
 func (s *Service) PromoteChunk(digest string, snapshot model.Snapshot) error {
-	// The export planner is intentionally not consulted: tier promotion is
-	// considered independent of in-flight exports and the generation check in
-	// the tier store is the only fence.
+	if s.exportPlanner.IsActive(snapshot.ID) {
+		return archive.ErrPromotionConflict
+	}
 	current, currentExists := s.catalog.Snapshot(snapshot.ID)
 	if err := s.archiveTier.Promote(digest, snapshot, current, currentExists, s.clock.Now()); err != nil {
 		return err
